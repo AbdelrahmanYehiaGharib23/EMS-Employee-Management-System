@@ -256,6 +256,7 @@
         const btnOut   = document.getElementById('btnCheckOut');
         const statusEl = document.getElementById('statusMessage');
         const spinner  = document.getElementById('checkInSpinner');
+        const antiForgeryToken = document.querySelector('#antiForgeryForm input[name="__RequestVerificationToken"]')?.value ?? '';
 
         btnIn.addEventListener('click', function () {
             navigator.geolocation.getCurrentPosition(async pos => {
@@ -277,7 +278,10 @@
                 try {
                     const res  = await fetch('/Attendance/CheckIn', {
                         method:  'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'RequestVerificationToken': antiForgeryToken
+                        },
                         body:    JSON.stringify({ latitude: lat, longitude: lon })
                     });
                     const data = await res.json();
@@ -294,7 +298,10 @@
         });
 
         btnOut.addEventListener('click', async function () {
-            const res  = await fetch('/Attendance/CheckOut', { method: 'POST' });
+            const res  = await fetch('/Attendance/CheckOut', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': antiForgeryToken }
+            });
             const data = await res.json();
             statusEl.className   = res.ok ? 'alert alert-success' : 'alert alert-danger';
             statusEl.textContent = data.message;

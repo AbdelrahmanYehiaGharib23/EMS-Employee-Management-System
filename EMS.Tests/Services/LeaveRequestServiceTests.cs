@@ -57,11 +57,11 @@ public class LeaveRequestServiceTests
         Assert.Equal(1, result);
         Assert.NotNull(addedRequest);
         Assert.Equal(dto.EmployeeId, addedRequest.EmployeeId);
-        Assert.Equal(dto.StartDate, request.StartDate);
-        Assert.Equal(dto.EndDate, request.EndDate);
-        Assert.Equal(dto.Reason, request.Reason);
-        Assert.Equal(LeaveStatus.Pending, request.Status);
-        Assert.True(request.RequestedOn <= DateTime.UtcNow);
+        Assert.Equal(dto.StartDate, addedRequest.StartDate);
+        Assert.Equal(dto.EndDate, addedRequest.EndDate);
+        Assert.Equal(dto.Reason, addedRequest.Reason);
+        Assert.Equal(LeaveStatus.Pending, addedRequest.Status);
+        Assert.True(addedRequest.RequestedOn <= DateTime.UtcNow);
         _emailSender.Verify(sender => sender.SendEmailAsync(
             "hr@example.com",
             It.Is<string>(subject => subject.Contains("#42", StringComparison.Ordinal)),

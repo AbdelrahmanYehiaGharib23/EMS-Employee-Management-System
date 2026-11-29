@@ -32,14 +32,15 @@ namespace EMS.PL.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async System.Threading.Tasks.Task<IActionResult> CheckIn([FromBody] GeoDto geo)
         {
             var email = User.FindFirstValue(ClaimTypes.Email);
             if (string.IsNullOrWhiteSpace(email))
                 return Unauthorized();
 
-            var lat = geo?.Latitude ?? 0.0;
-            var lng = geo?.Longitude ?? 0.0;
+            if (geo?.Latitude is not double lat || geo.Longitude is not double lng)
+                return BadRequest(new { message = "A valid location is required." });
 
             var ok = await _dashboardService.CheckInByEmailAsync(email, lat, lng);
 
@@ -50,6 +51,7 @@ namespace EMS.PL.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async System.Threading.Tasks.Task<IActionResult> CheckOut()
         {
             var email = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name;

@@ -57,6 +57,7 @@ namespace EMS.PL.Controllers
         }
 
         [HttpGet]
+        [Authorize(Roles = "Admin,HR")]
         public async System.Threading.Tasks.Task<IActionResult> GetStats()
         {
             var stats = await _dashboardService.GetStatsAsync();
@@ -64,6 +65,7 @@ namespace EMS.PL.Controllers
         }
 
         [HttpGet]
+        [Authorize(Roles = "Admin,HR")]
         public async System.Threading.Tasks.Task<IActionResult> GetAnalytics()
         {
             var analytics = await _dashboardService.GetAnalyticsAsync();
@@ -71,6 +73,7 @@ namespace EMS.PL.Controllers
         }
 
         [HttpGet]
+        [Authorize(Roles = "Admin,HR")]
         public async System.Threading.Tasks.Task<IActionResult> GetHiringTrend()
         {
             var hiring = await _dashboardService.GetHiringTrendAsync();
@@ -78,6 +81,7 @@ namespace EMS.PL.Controllers
         }
 
         [HttpGet]
+        [Authorize(Roles = "Admin,HR")]
         public async System.Threading.Tasks.Task<IActionResult> GetMostPresentEmployees(int top = 5, int days = 30)
         {
             var list = await _dashboardService.GetMostPresentEmployeesAsync(top, days);
@@ -85,6 +89,7 @@ namespace EMS.PL.Controllers
         }
 
         [HttpGet]
+        [Authorize(Roles = "Admin,HR")]
         public async System.Threading.Tasks.Task<IActionResult> DownloadAnalyticsReport()
         {
             var csv = await _dashboardService.GenerateAnalyticsReportCsvAsync();

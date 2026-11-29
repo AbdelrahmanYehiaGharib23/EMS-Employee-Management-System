@@ -1,7 +1,9 @@
 using EMS.BLL.Models.Dto.LeaveDto;
+using EMS.BLL.Services.EmployeeServices;
 using EMS.BLL.Services.LeaveServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace EMS.PL.Controllers
 {
@@ -9,34 +11,53 @@ namespace EMS.PL.Controllers
     public class LeaveController : Controller
     {
         private readonly ILeaveRequestService _leaveService;
+        private readonly IEmployeeService _employeeService;
         private readonly ILogger<LeaveController> _logger;
 
-        public LeaveController(ILeaveRequestService leaveService, ILogger<LeaveController> logger)
+        public LeaveController(
+            ILeaveRequestService leaveService,
+            IEmployeeService employeeService,
+            ILogger<LeaveController> logger)
         {
             _leaveService = leaveService;
+            _employeeService = employeeService;
             _logger = logger;
         }
 
-        // Employee view of own requests. In a real app, derive employee id from User claims.
-        
         [HttpGet]
-        public async System.Threading.Tasks.Task<IActionResult> Index(int? employeeId)
+        public async System.Threading.Tasks.Task<IActionResult> Index()
         {
-            if (!employeeId.HasValue) return BadRequest("employeeId is required in this demo endpoint");
-            var list = await _leaveService.GetRequestsForEmployeeAsync(employeeId.Value);
+            var employee = await GetCurrentEmployeeAsync();
+            if (employee is null)
+                return NotFound("No employee record is linked to this account.");
+
+            var list = await _leaveService.GetRequestsForEmployeeAsync(employee.Id);
             return View(list);
         }
 
         [HttpGet]
-        public IActionResult Create(int employeeId)
+        public async System.Threading.Tasks.Task<IActionResult> Create()
         {
-            ViewBag.EmployeeId = employeeId;
+            var employee = await GetCurrentEmployeeAsync();
+            if (employee is null)
+                return NotFound("No employee record is linked to this account.");
+
             return View();
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async System.Threading.Tasks.Task<IActionResult> Create(CreateLeaveRequestDto dto)
         {
+            var employee = await GetCurrentEmployeeAsync();
+            if (employee is null)
+                return NotFound("No employee record is linked to this account.");
+
+            // The employee identifier is always taken from the authenticated account.
+            dto.EmployeeId = employee.Id;
+            if (dto.StartDate == default || dto.EndDate == default || dto.StartDate.Date > dto.EndDate.Date)
+                ModelState.AddModelError(nameof(dto.EndDate), "The leave end date must be on or after the start date.");
+
             if (!ModelState.IsValid) return View(dto);
             try
             {
@@ -46,7 +67,8 @@ namespace EMS.PL.Controllers
             }
             catch (Exception ex)
             {
-                ModelState.AddModelError(string.Empty, ex.Message);
+                _logger.LogError(ex, "Failed to create leave request for employee {EmployeeId}", employee.Id);
+                ModelState.AddModelError(string.Empty, "Unable to create the leave request. Please try again.");
             }
             return View(dto);
         }
@@ -73,15 +95,18 @@ namespace EMS.PL.Controllers
                 // Log server side and return diagnostic information for developer debugging
                 _logger.LogError(ex, "Failed to load pending leave requests for JSON endpoint.");
                 Response.StatusCode = 500;
-                return Json(new { error = "Failed to load pending requests", message = ex.Message, details = ex.ToString() });
+                return Json(new { error = "Failed to load pending requests" });
             }
         }
 
         [Authorize(Roles = "Admin,HR")]
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async System.Threading.Tasks.Task<IActionResult> Approve(int id, string approver)
+        public async System.Threading.Tasks.Task<IActionResult> Approve(int id)
         {
+            var approver = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(approver)) return Unauthorized();
+
             var ok = await _leaveService.ApproveRequestAsync(id, approver);
             if (ok) return RedirectToAction("Approvals");
             return BadRequest();
@@ -90,11 +115,23 @@ namespace EMS.PL.Controllers
         [Authorize(Roles = "Admin,HR")]
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async System.Threading.Tasks.Task<IActionResult> Reject(int id, string approver)
+        public async System.Threading.Tasks.Task<IActionResult> Reject(int id)
         {
+            var approver = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(approver)) return Unauthorized();
+
             var ok = await _leaveService.RejectRequestAsync(id, approver);
             if (ok) return RedirectToAction("Approvals");
             return BadRequest();
+        }
+
+        private async Task<EMS.BLL.Models.Dto.EmployeeDto.EmployeeDetailsDto?> GetCurrentEmployeeAsync()
+        {
+            var email = User.FindFirstValue(ClaimTypes.Email);
+            if (string.IsNullOrWhiteSpace(email))
+                return null;
+
+            return await _employeeService.GetEmployeeByEmailAsync(email);
         }
     }
 }

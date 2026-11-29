@@ -1,4 +1,3 @@
-using EMS.BLL;
 using EMS.BLL.Services.AttachementService;
 using EMS.BLL.Services.AuditService;
 using EMS.BLL.Services.DashboardServices;
@@ -12,7 +11,6 @@ using EMS.DAL.Interfaces;
 using EMS.DAL.Persistence.Data.DbInitializer;
 using EMS.DAL.Persistence.Repositories;
 using EMS.PL.Extensions;
-using EMS.PL.Mapping;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -50,10 +48,6 @@ namespace EMS.PL
 
             builder.Services.AddMemoryCache();
             builder.Services.AddSignalR();
-
-            // Configure AutoMapper
-            builder.Services.AddAutoMapper(M => M.AddProfile(new MappingProfile()));
-            builder.Services.AddAutoMapper(cfg => cfg.AddProfile<PresentationProfile>());
 
             // Configure Identity
             builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
@@ -172,11 +166,6 @@ namespace EMS.PL
             app.MapControllerRoute(
                 name: "default",
                 pattern: "{controller=Account}/{action=Register}/{id?}");
-
-            app.MapControllerRoute(
-                name: "employee_profile",
-                pattern: "Employee/Profile",
-                defaults: new { controller = "Employee", action = "Profile" });
 
             app.Run();
         }

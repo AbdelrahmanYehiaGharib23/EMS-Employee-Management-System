@@ -1,4 +1,3 @@
-using AutoMapper;
 using EMS.DAL.Entities.IdentityModel;
 using EMS.PL.ViewModels.Identity;
 using Microsoft.AspNetCore.Authorization;

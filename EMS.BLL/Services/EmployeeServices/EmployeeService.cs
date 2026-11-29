@@ -1,4 +1,3 @@
-using AutoMapper;
 using EMS.BLL.Models.Dto.EmployeeDto;
 using EMS.BLL.Services.AttachementService;
 using EMS.DAL.Contracts.UnitOfWork;
@@ -19,14 +18,12 @@ namespace EMS.BLL.Services.EmployeeServices
     public class EmployeeService : IEmployeeService
     {
         private readonly IUnitOfWork _UnitOfWork;
-        private readonly IMapper _mapper;
         private readonly IAttachementService _attachementService;
         private readonly ILogger<EmployeeService> _logger;
 
-        public EmployeeService(IUnitOfWork unitOfWork,IMapper mapper,IAttachementService attachementService, ILogger<EmployeeService> logger)
+        public EmployeeService(IUnitOfWork unitOfWork, IAttachementService attachementService, ILogger<EmployeeService> logger)
         {
             _UnitOfWork = unitOfWork;
-            _mapper = mapper;
             _attachementService = attachementService;
             _logger = logger;
         }
@@ -109,7 +106,7 @@ namespace EMS.BLL.Services.EmployeeServices
             var employee = await _UnitOfWork.EmployeeRepository.GetByIdAsync(id);
             if (employee == null)
                 return null;
-            return _mapper.Map<Employee, EmployeeDetailsDto>(employee);
+            return MapToEmployeeDetailsDto(employee);
         }
 
         public async System.Threading.Tasks.Task<EmployeeDetailsDto?> GetEmployeeByEmailAsync(string email)
@@ -124,7 +121,7 @@ namespace EMS.BLL.Services.EmployeeServices
             if (employee == null)
                 return null;
 
-            return _mapper.Map<Employee, EmployeeDetailsDto>(employee);
+            return MapToEmployeeDetailsDto(employee);
         }
         public async  Task<IEnumerable<EmployeeDto>> GetEmployeesAsync(string?EmployeeSearchByName)
         {
@@ -138,12 +135,25 @@ namespace EMS.BLL.Services.EmployeeServices
             {
                 employees = await _UnitOfWork.EmployeeRepository.GetAllAsync();
             }
-            var employeeDto = _mapper.Map<IEnumerable<Employee>, IEnumerable<EmployeeDto>>(employees);
-            return employeeDto;
+            return employees.Select(MapToEmployeeDto).ToList();
         }
         public async System.Threading.Tasks.Task<int> CreateEmployeeAsync(CreateEmployeeDto employee)
         {
-            var employeeToCreate = _mapper.Map<CreateEmployeeDto, Employee>(employee);
+            var employeeToCreate = new Employee
+            {
+                Name = employee.Name,
+                Email = employee.Email,
+                PhoneNumber = employee.PhoneNumber,
+                Age = employee.Age,
+                Address = employee.Address,
+                Salary = employee.Salary,
+                IsMarred = employee.IsMarred,
+                HiringTime = employee.HiringTime.ToDateTime(TimeOnly.MinValue),
+                Gender = employee.Gender,
+                EmployeeType = employee.EmployeeType,
+                DepartmentId = employee.DepartmentId,
+                ImageName = employee.ImageName
+            };
             if (employee.Image is not null) {
              employeeToCreate.ImageName = await _attachementService.UploadAsync(employee.Image, "Images");
             }
@@ -170,7 +180,17 @@ namespace EMS.BLL.Services.EmployeeServices
             if (Newemployee == null)
                 return 0;
 
-            _mapper.Map(employee, Newemployee); // update same entity
+            Newemployee.Name = employee.Name;
+            Newemployee.Email = employee.Email;
+            Newemployee.PhoneNumber = employee.PhoneNumber;
+            Newemployee.Age = employee.Age;
+            Newemployee.Address = employee.Address;
+            Newemployee.Salary = employee.Salary;
+            Newemployee.IsMarred = employee.IsMarred;
+            Newemployee.HiringTime = employee.HiringTime.ToDateTime(TimeOnly.MinValue);
+            Newemployee.Gender = employee.Gender;
+            Newemployee.EmployeeType = employee.EmployeeType;
+            Newemployee.DepartmentId = employee.DepartmentId;
             if (employee.Image is not null)
             {
                 if (!string.IsNullOrEmpty(Newemployee.ImageName))
@@ -192,6 +212,49 @@ namespace EMS.BLL.Services.EmployeeServices
             _UnitOfWork.EmployeeRepository.Remove(employee);
             return await _UnitOfWork.CompleteAsync() > 0;
 
+        }
+
+        private static EmployeeDto MapToEmployeeDto(Employee employee)
+        {
+            return new EmployeeDto
+            {
+                Id = employee.Id,
+                Name = employee.Name,
+                Email = employee.Email,
+                PhoneNumber = employee.PhoneNumber,
+                Age = employee.Age,
+                Address = employee.Address,
+                Salary = employee.Salary,
+                IsMarred = employee.IsMarred,
+                HiringTime = DateOnly.FromDateTime(employee.HiringTime),
+                Gender = employee.Gender.ToString(),
+                EmployeeType = employee.EmployeeType.ToString(),
+                DepartmentName = employee.Department?.Name,
+                ImageName = employee.ImageName
+            };
+        }
+
+        private static EmployeeDetailsDto MapToEmployeeDetailsDto(Employee employee)
+        {
+            return new EmployeeDetailsDto
+            {
+                Id = employee.Id,
+                Name = employee.Name,
+                Email = employee.Email,
+                PhoneNumber = employee.PhoneNumber,
+                Age = employee.Age,
+                Address = employee.Address,
+                Salary = employee.Salary,
+                IsMarred = employee.IsMarred,
+                HiringTime = DateOnly.FromDateTime(employee.HiringTime),
+                Gender = employee.Gender.ToString(),
+                EmployeeType = employee.EmployeeType.ToString(),
+                DepartmentName = employee.Department?.Name,
+                DepartmentId = employee.DepartmentId,
+                CreatedBy = employee.CreatedBy,
+                CreatedOn = employee.CreatedOn,
+                ImageName = employee.ImageName
+            };
         }
 
       

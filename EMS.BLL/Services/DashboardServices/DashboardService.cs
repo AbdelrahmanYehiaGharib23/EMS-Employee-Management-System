@@ -4,6 +4,7 @@ using EMS.BLL.Models.Dto.DashboardDto;
 using EMS.DAL.Entities.AttendanceEntity;
 using EMS.DAL.Contracts.UnitOfWork;
 using EMS.DAL.Entities.Shared.Enums;
+using EMS.BLL.Services.Location;
 using Microsoft.Extensions.Caching.Memory;
 using System.Globalization;
 using System.Text;
@@ -49,7 +50,7 @@ namespace EMS.BLL.Services.DashboardServices
 
         public async System.Threading.Tasks.Task<bool> CheckInByEmailAsync(string userEmail, double latitude, double longitude, DateTime? timestamp = null)
         {
-            if (string.IsNullOrWhiteSpace(userEmail))
+            if (string.IsNullOrWhiteSpace(userEmail) || !GeoHelper.HasValidCoordinates(latitude, longitude))
                 return false;
 
             var normalized = userEmail.Trim().ToLowerInvariant();
@@ -67,14 +68,16 @@ namespace EMS.BLL.Services.DashboardServices
             if (existing != null && existing.CheckIn.HasValue)
                 return false;
 
-            // Get company location for geolocation validation
+            // The range check is performed on the server; missing or invalid location configuration fails closed.
             var companyLocation = (await _unitOfWork.CompanyLocationRepository.GetAllAsync()).FirstOrDefault();
-            bool insideCompany = false;
-
-            if (companyLocation != null)
+            if (companyLocation is null || !GeoHelper.IsWithinRadius(
+                    latitude,
+                    longitude,
+                    companyLocation.Latitude,
+                    companyLocation.Longitude,
+                    companyLocation.AllowedRadiusMeters))
             {
-                var distance = CalculateDistance(latitude, longitude, companyLocation.Latitude, companyLocation.Longitude);
-                insideCompany = distance <= companyLocation.AllowedRadiusMeters;
+                return false;
             }
 
             if (existing == null)
@@ -90,7 +93,7 @@ namespace EMS.BLL.Services.DashboardServices
                     Status = AttendanceStatus.Present,
                     Latitude = latitude,
                     Longitude = longitude,
-                    IsInsideCompany = insideCompany
+                    IsInsideCompany = true
                 };
 
                 if (checkInTime.TimeOfDay > new TimeSpan(8, 35, 0))
@@ -103,7 +106,7 @@ namespace EMS.BLL.Services.DashboardServices
                 existing.CheckIn = checkInTime;
                 existing.Latitude = latitude;
                 existing.Longitude = longitude;
-                existing.IsInsideCompany = insideCompany;
+                existing.IsInsideCompany = true;
 
                 if (checkInTime.TimeOfDay > new TimeSpan(8, 35, 0))
                     existing.Status = AttendanceStatus.Late;
@@ -241,25 +244,5 @@ namespace EMS.BLL.Services.DashboardServices
             return Encoding.UTF8.GetBytes(sb.ToString());
         }
 
-        private double CalculateDistance(double lat1, double lon1, double lat2, double lon2)
-        {
-            const double R = 6371000;
-
-            var dLat = ToRadians(lat2 - lat1);
-            var dLon = ToRadians(lon2 - lon1);
-
-            var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
-                Math.Cos(ToRadians(lat1)) * Math.Cos(ToRadians(lat2)) *
-                Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
-
-            var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
-
-            return R * c;
-        }
-
-        private double ToRadians(double angle)
-        {
-            return angle * Math.PI / 180;
-        }
     }
 }

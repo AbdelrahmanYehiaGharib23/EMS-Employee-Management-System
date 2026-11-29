@@ -505,7 +505,7 @@
                         @if (User.IsInRole("Employee"))
                         {
                             <li class="nav-item">
-                                <a class="nav-link @(activeNav("Employee", "Profile"))" asp-controller="Employee" asp-action="Profile">
+                                <a class="nav-link @(activeNav("EmployeeProfile", "Profile"))" asp-controller="EmployeeProfile" asp-action="Profile">
                                     <i class="fa-solid fa-id-badge"></i>
                                     <span>My Profile</span>
                                 </a>

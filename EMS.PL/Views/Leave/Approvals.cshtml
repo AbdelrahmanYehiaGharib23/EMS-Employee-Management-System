@@ -79,8 +79,8 @@
             connection.start().catch(e=>console.error(e));
 
             document.addEventListener('click', async function(e){
-                const tokenMeta = document.querySelector('meta[name="csrf-token"]');
-                const token = tokenMeta ? tokenMeta.getAttribute('content') : '';
+                const tokenInput = document.querySelector('#antiForgeryForm input[name="__RequestVerificationToken"]');
+                const token = tokenInput ? tokenInput.value : '';
                 const fetchOpts = (method = 'POST') => ({
                     method,
                     headers: {
@@ -91,12 +91,12 @@
 
                 if (e.target.matches('.btn-approve')){
                     const id = e.target.getAttribute('data-id');
-                    await fetch(`/Leave/Approve?id=${id}&approver=HR`, fetchOpts('POST'));
+                    await fetch(`/Leave/Approve?id=${encodeURIComponent(id)}`, fetchOpts('POST'));
                     await loadPending();
                 }
                 if (e.target.matches('.btn-reject')){
                     const id = e.target.getAttribute('data-id');
-                    await fetch(`/Leave/Reject?id=${id}&approver=HR`, fetchOpts('POST'));
+                    await fetch(`/Leave/Reject?id=${encodeURIComponent(id)}`, fetchOpts('POST'));
                     await loadPending();
                 }
             });

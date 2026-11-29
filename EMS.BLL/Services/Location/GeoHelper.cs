@@ -14,6 +14,9 @@ namespace EMS.BLL.Services.Location
             double lat1, double lon1,
             double lat2, double lon2)
         {
+            if (!HasValidCoordinates(lat1, lon1) || !HasValidCoordinates(lat2, lon2))
+                return double.NaN;
+
             var dLat = ToRadians(lat2 - lat1);
             var dLon = ToRadians(lon2 - lon1);
 
@@ -24,9 +27,35 @@ namespace EMS.BLL.Services.Location
                 Math.Sin(dLon / 2) *
                 Math.Sin(dLon / 2);
 
+            a = Math.Clamp(a, 0d, 1d);
             var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
 
             return EarthRadius * c;
+        }
+
+        public static bool HasValidCoordinates(double latitude, double longitude)
+        {
+            return double.IsFinite(latitude) && double.IsFinite(longitude)
+                && latitude >= -90 && latitude <= 90
+                && longitude >= -180 && longitude <= 180;
+        }
+
+        public static bool IsWithinRadius(
+            double latitude,
+            double longitude,
+            double centerLatitude,
+            double centerLongitude,
+            int allowedRadiusMeters)
+        {
+            if (allowedRadiusMeters <= 0
+                || !HasValidCoordinates(latitude, longitude)
+                || !HasValidCoordinates(centerLatitude, centerLongitude))
+            {
+                return false;
+            }
+
+            return CalculateDistance(latitude, longitude, centerLatitude, centerLongitude)
+                <= allowedRadiusMeters;
         }
 
         private static double ToRadians(double angle)
